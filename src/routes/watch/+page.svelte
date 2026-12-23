@@ -6,11 +6,19 @@
   import {
     getStream,
     fastProxiedUrl,
+    getProxiedPlaybackUrl,
     isProxiedStreamUrl,
     extractUpstreamUrl,
     type Stream,
     type GetStreamResult,
   } from "$lib/streaming/client";
+  import {
+    initCast,
+    onCastStateChange,
+    castMedia,
+    stopCasting,
+    type CastState,
+  } from "$lib/streaming/cast";
   import { attachHls, type HlsAttachment, type HlsQuality, type HlsQualitySelection } from "$lib/streaming/hls";
   import Dropdown, { type DropdownOption } from "$lib/common/Dropdown.svelte";
   import { fetchMediaDetails, tmdbPosterUrl } from "$lib/tmdb/client";
@@ -825,6 +833,60 @@
     cameFromBrowse = navigation.from?.route.id === "/browse";
   });
 
+  // -------------------------------------------------------------------------
+  // Chromecast
+  // -------------------------------------------------------------------------
+  // Button renders only when the Cast sender SDK reports availability
+  // (Chrome/Edge). iOS Safari has no sender API, so no button there.
+  let castState = $state<CastState>("unavailable");
+  let castError = $state<string | null>(null);
+
+  $effect(() => {
+    if (!browser) return;
+    const unsubscribe = onCastStateChange((next) => (castState = next));
+    void initCast();
+    return unsubscribe;
+  });
+
+  async function toggleCast() {
+    castError = null;
+    if (castState === "casting") {
+      const position = stopCasting();
+      if (video && position !== null && Number.isFinite(position)) {
+        video.currentTime = position;
+        void video.play().catch(() => {});
+      }
+      return;
+    }
+    const src = source;
+    if (!src || src.type === "dash") return;
+    // Only WebVTT embedded tracks can go to the default receiver;
+    // SRT / OpenSubtitles tracks stay local (see cast.ts header).
+    const track = selectedTrack;
+    const subtitleTrack =
+      track && track.source === "vidcore" && /\.vtt(\?|$)/i.test(track.src)
+        ? { url: track.src, label: track.label }
+        : null;
+    try {
+      await castMedia({
+        url: getProxiedPlaybackUrl(src),
+        contentType:
+          src.type === "hls" ? "application/x-mpegURL" : "video/mp4",
+        title: displayTitle,
+        subtitle:
+          mediaType === "tv" ? `Season ${season} · Episode ${episode}` : undefined,
+        posterUrl: displayPoster,
+        startTime: video?.currentTime ?? 0,
+        subtitleTrack,
+      });
+      video?.pause();
+    } catch (reason) {
+      // User cancelling the device picker is not an error worth showing.
+      const message = reason instanceof Error ? reason.message : String(reason);
+      if (!/cancel/i.test(message)) castError = `Cast failed: ${message}`;
+    }
+  }
+
   function leaveWatch() {
     if (cameFromBrowse) {
       history.back();
@@ -942,6 +1004,24 @@
             </svg>
           </button>
           <h1 class="text-2xl font-extrabold tracking-tight">{displayTitle}</h1>
+          {#if castState !== "unavailable" && source && source.type !== "dash"}
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold {castState === 'casting' ? 'text-apple-blue' : 'text-app-secondary-label hover:bg-apple-white/10 hover:text-app-label'} disabled:opacity-50"
+              onclick={toggleCast}
+              disabled={castState === "connecting"}
+              aria-label={castState === "casting" ? "Stop casting" : "Cast to device"}
+              title={castState === "casting" ? "Stop casting" : "Cast to device"}
+            >
+              <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5a.75.75 0 0 1 .75.75v9a.75.75 0 0 1-.75.75h-6.75M3.75 5.25A.75.75 0 0 0 3 6v3.75M3.75 5.25v3.75M3 9.75V18a.75.75 0 0 0 .75.75H9m-6-9h.008v.008H3V9.75Zm0 3h.008v.008H3v-.008Zm0 3h.008v.008H3v-.008Zm3.75-3c1.036 0 1.875.84 1.875 1.875V18M6.75 9.75A5.25 5.25 0 0 1 12 15v3" />
+              </svg>
+              {#if castState === "connecting"}Connecting…{:else if castState === "casting"}Casting{/if}
+            </button>
+          {/if}
+          {#if castError}
+            <span class="text-xs text-apple-red">{castError}</span>
+          {/if}
           {#if source?.is4k}
             <span class="rounded-md bg-apple-green/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-apple-green">4K</span>
           {/if}
