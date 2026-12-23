@@ -442,6 +442,15 @@ export async function getStream(
       );
     }
 
+    // Server dropdown is keyed by name; providers may return duplicates
+    // (e.g. Hexa HLS + MP4s all named "Hexa") which breaks keyed rendering.
+    const seen = new Map<string, number>();
+    for (const stream of streams) {
+      const count = (seen.get(stream.name) ?? 0) + 1;
+      seen.set(stream.name, count);
+      if (count > 1) stream.name = `${stream.name} ${stream.type.toUpperCase()} ${count}`;
+    }
+
     return { streams };
   }
 
