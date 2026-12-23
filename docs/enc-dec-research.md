@@ -99,3 +99,21 @@ broken fixed MP4.
    incl. manifest+segment via proxy path.
 4. Later, optional: Videasy as second source (client passes
    title/year/imdb), Vidcore/Vidup if wreq passes Cloudflare on Render.
+
+## Update 2026-12-23 (later): MeowTV shipped + iOS decode fix
+
+- Proxier MeowTV pushed `96d7c97`, Render auto-deployed. Live sample test:
+  movie 27205/603, TV 1399/1396/94997 S1E1 — MeowTV HLS first,
+  manifest 200 mpegurl via proxy, first segment 206. Movie 550 manifest
+  initially 302 in test harness (redirect; follows fine in browser),
+  later 200. MeowTV server availability varies per request
+  (english/acme/dcloud/hindi rotate; 410s dropped).
+- iOS bug (iPhone 15, iOS 27 Safari): MeowTV selected but "cannot decode
+  the selected stream format". Root cause: iOS 17+ ManagedMediaSource
+  makes `Hls.isSupported()` true, so hls.js MSE path was used and hit
+  fatal MEDIA_ERROR on MeowTV single-variant TS playlists. Stream itself
+  is H.264 (PMT 0x1b) + AAC in MPEG-TS — decodable natively.
+  Fix: prefer native HLS on Apple touch devices; on fatal stream error
+  advance to next untried server instead of dead-ending.
+- Other enc-dec providers (Vidcore/Vidup/Hexa/Videasy/Nexa) still
+  unverified; not added. Retest from server side later.

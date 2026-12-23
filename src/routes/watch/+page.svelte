@@ -56,6 +56,23 @@
 
   let loading = $state(false);
   let error = $state<string | null>(null);
+  // Servers that already failed fatally for this title; on fatal error we
+  // advance to the next untried server instead of dead-ending (2026-12-23
+  // iOS decode failure). Reset whenever a fresh /sources result arrives.
+  let failedServers = new Set<string>();
+  function handleFatalStreamError(message: string) {
+    const current = source;
+    if (current) failedServers.add(current.name);
+    const next = streamResult?.streams.find(
+      (s) => !failedServers.has(s.name) && s.type !== "dash",
+    );
+    if (next) {
+      error = null;
+      selectedServerName = next.name;
+    } else {
+      error = message;
+    }
+  }
   let video = $state<HTMLVideoElement | null>(null);
   let hlsAttachment: HlsAttachment | null = null;
   let hlsQualities = $state<HlsQuality[]>([]);
@@ -623,6 +640,7 @@
       .then((result) => {
         if (controller.signal.aborted) return;
         streamResult = result;
+        failedServers = new Set();
         if (result.streams.length > 0) {
           selectedServerName = result.streams[0].name;
         } else {
@@ -675,9 +693,15 @@
       el.addEventListener("canplaythrough", onCanPlay, { once: true });
       el.addEventListener("play", stopAutoPlay, { once: true });
       el.addEventListener("pause", stopAutoPlay, { once: true });
+      const onMp4Error = () =>
+        handleFatalStreamError(
+          "This browser cannot decode the selected stream format.",
+        );
+      el.addEventListener("error", onMp4Error);
       if (el.readyState >= 2) tryPlay();
 
       return () => {
+        el.removeEventListener("error", onMp4Error);
         el.removeEventListener("canplay", onCanPlay);
         el.removeEventListener("canplaythrough", onCanPlay);
         el.removeEventListener("play", stopAutoPlay);
@@ -701,9 +725,7 @@
       onQualityChange: (quality) => {
         selectedQuality = quality;
       },
-      onFatalError: (message) => {
-        error = message;
-      },
+      onFatalError: handleFatalStreamError,
     });
     hlsAttachment = attachment;
     return () => {

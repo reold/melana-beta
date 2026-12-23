@@ -73,8 +73,25 @@ export function attachHls(
     originParam as string,
   );
 
-  if (!Hls.isSupported()) {
-    if (!video.canPlayType("application/vnd.apple.mpegurl")) return null;
+  // iOS Safari 17+ exposes ManagedMediaSource, so Hls.isSupported() is
+  // true and hls.js takes the MSE path — which fails to decode these
+  // single-variant TS playlists on iPhone (fatal MEDIA_ERROR, verified
+  // 2026-12-23, iPhone 15 / iOS 27: "cannot decode the selected stream
+  // format" on MeowTV H.264+AAC TS). Native HLS decodes them fine.
+  // Prefer native HLS on Apple touch devices whenever available.
+  const isAppleTouch =
+    typeof navigator !== "undefined" &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const canNativeHls = !!video.canPlayType("application/vnd.apple.mpegurl");
+
+  if (canNativeHls && (isAppleTouch || !Hls.isSupported())) {
+    const onError = () => {
+      options.onFatalError?.(
+        "This browser cannot decode the selected stream format.",
+      );
+    };
+    video.addEventListener("error", onError);
     video.src = sourceUrl;
     video.load();
     return {
@@ -82,11 +99,13 @@ export function attachHls(
         // Native HLS owns rendition selection; it exposes no portable API.
       },
       destroy() {
+        video.removeEventListener("error", onError);
         video.removeAttribute("src");
         video.load();
       },
     };
   }
+  if (!Hls.isSupported()) return null;
 
   const hls = new Hls({
     startLevel: 0,
