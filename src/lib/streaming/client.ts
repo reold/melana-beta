@@ -380,11 +380,13 @@ export async function getStream(
   season?: number,
   episode?: number,
   signal?: AbortSignal,
+  title?: string,
 ): Promise<GetStreamResult> {
-  const path =
+  const basePath =
     mediaType === "movie"
       ? `/sources/movie/${tmdbId}`
       : `/sources/tv/${tmdbId}/${season}/${episode}`;
+  const path = title ? `${basePath}?title=${encodeURIComponent(title)}` : basePath;
   const response = await fetch(`${proxyOrigin}${path}`, {
     signal,
     headers: { Accept: "application/json" },

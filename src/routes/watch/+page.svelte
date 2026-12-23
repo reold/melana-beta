@@ -636,7 +636,7 @@
     streamResult = null;
     selectedServerName = "";
 
-    void getStream(mediaType, idParam, season, episode, controller.signal)
+    void getStream(mediaType, idParam, season, episode, controller.signal, titleParam)
       .then((result) => {
         if (controller.signal.aborted) return;
         streamResult = result;
