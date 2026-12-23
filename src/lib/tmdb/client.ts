@@ -256,3 +256,11 @@ export function tmdbPosterUrl(
 ): string | null {
   return path ? `${IMAGE_BASE}/${size}${path}` : null;
 }
+
+/** Responsive srcset for a TMDB poster/profile path (w185–w780). */
+export function tmdbPosterSrcSet(path: string | null): string {
+  if (!path) return "";
+  return (["w185", "w342", "w500", "w780"] as const)
+    .map((size) => `${tmdbPosterUrl(path, size)} ${size.slice(1)}w`)
+    .join(", ");
+}

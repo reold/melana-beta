@@ -8,7 +8,7 @@
   import Drawer from "@harshmandan/svaul";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { fetchMediaDetails, tmdbPosterUrl } from "$lib/tmdb/client";
+  import { fetchMediaDetails, tmdbPosterSrcSet, tmdbPosterUrl } from "$lib/tmdb/client";
   import type { MediaDetails, MediaSummary } from "$lib/tmdb/types";
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
@@ -88,7 +88,10 @@
   const shown = $derived(details ?? item);
   const year = $derived(shown?.releaseDate?.slice(0, 4) ?? "—");
   const poster = $derived(
-    shown ? tmdbPosterUrl(shown.posterPath, "w500") : null,
+    shown ? tmdbPosterUrl(shown.posterPath, "w342") : null,
+  );
+  const posterSrcSet = $derived(
+    shown ? tmdbPosterSrcSet(shown.posterPath) : "",
   );
   const rating = $derived(
     shown?.rating === null || !shown ? null : shown.rating.toFixed(1),
@@ -157,8 +160,11 @@
             {#if poster}
               <img
                 src={poster}
+                srcset={posterSrcSet}
+                sizes="128px"
                 alt={shown.title}
                 class="h-full w-full object-cover"
+                decoding="async"
               />
             {/if}
           </div>
@@ -295,6 +301,7 @@
                           alt={person.name}
                           class="h-full w-full object-cover"
                           loading="lazy"
+                          decoding="async"
                         />
                       {:else}
                         <div
@@ -407,8 +414,11 @@
               {#if poster}
                 <img
                   src={poster}
+                  srcset={posterSrcSet}
+                  sizes="96px"
                   alt={shown.title}
                   class="h-full w-full object-cover"
+                  decoding="async"
                 />
               {/if}
             </div>
@@ -546,6 +556,7 @@
                               alt={person.name}
                               class="h-full w-full object-cover"
                               loading="lazy"
+                          decoding="async"
                             />
                           {:else}
                             <div

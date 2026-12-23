@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tmdbPosterUrl } from "$lib/tmdb/client";
+  import { tmdbPosterSrcSet, tmdbPosterUrl } from "$lib/tmdb/client";
   import type { MediaSummary } from "$lib/tmdb/types";
 
   interface Props {
@@ -14,16 +14,7 @@
     item.rating === null ? null : String(Math.round(item.rating)),
   );
   const posterUrl = $derived(tmdbPosterUrl(item.posterPath, "w500"));
-  const posterSrcSet = $derived(
-    item.posterPath
-      ? [
-          `${tmdbPosterUrl(item.posterPath, "w185")} 185w`,
-          `${tmdbPosterUrl(item.posterPath, "w342")} 342w`,
-          `${tmdbPosterUrl(item.posterPath, "w500")} 500w`,
-          `${tmdbPosterUrl(item.posterPath, "w780")} 780w`,
-        ].join(", ")
-      : "",
-  );
+  const posterSrcSet = $derived(tmdbPosterSrcSet(item.posterPath));
 </script>
 
 <button
@@ -41,6 +32,7 @@
         alt={item.title}
         class="h-full w-full object-cover object-center"
         loading="lazy"
+        decoding="async"
       />
     {:else}
       <div
