@@ -49,7 +49,10 @@
   let error = $state<string | null>(null);
   const isExpanded = $derived(activeSnapPoint === expandedSnapPoint);
 
+  let loadGeneration = 0;
+
   $effect(() => {
+    const generation = ++loadGeneration;
     if (!open || !item) {
       details = null;
       loading = false;
@@ -66,6 +69,7 @@
     void fetchMediaDetails(item, controller.signal)
       .then((result) => {
         if (
+          generation === loadGeneration &&
           !controller.signal.aborted &&
           `${item.mediaType}:${item.id}` === selectedKey
         ) {
@@ -73,13 +77,14 @@
         }
       })
       .catch((reason: unknown) => {
-        if (!controller.signal.aborted) {
+        if (generation === loadGeneration && !controller.signal.aborted) {
           error = "Could not load the full title information.";
           console.error("TMDB details request failed", reason);
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) loading = false;
+        if (generation === loadGeneration && !controller.signal.aborted)
+          loading = false;
       });
 
     return () => controller.abort();

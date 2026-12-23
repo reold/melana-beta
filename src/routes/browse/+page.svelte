@@ -205,10 +205,41 @@
     keyboardInset = 0;
   }
 
+  // Reopening the drawer during its close animation corrupts svaul's
+  // internal transform/scroll-lock state (sheet stuck invisible or page
+  // frozen). Track when it last closed and defer a too-fast reopen until
+  // the close has settled; latest tap wins.
+  let lastDetailsClosedAt = 0;
+  let detailsWasOpen = false;
+  let pendingDetailsOpen: ReturnType<typeof setTimeout> | null = null;
+
+  $effect(() => {
+    if (detailsOpen) {
+      detailsWasOpen = true;
+    } else if (detailsWasOpen) {
+      detailsWasOpen = false;
+      lastDetailsClosedAt = Date.now();
+    }
+  });
+
+  onDestroy(() => {
+    if (pendingDetailsOpen) clearTimeout(pendingDetailsOpen);
+  });
+
   function handleSelect(item: MediaSummary) {
     selectedItem = item;
-    detailsOpen = true;
     onSelect(item);
+    if (detailsOpen) return;
+    if (pendingDetailsOpen) clearTimeout(pendingDetailsOpen);
+    const wait = 400 - (Date.now() - lastDetailsClosedAt);
+    if (wait > 0 && lastDetailsClosedAt > 0) {
+      pendingDetailsOpen = setTimeout(() => {
+        pendingDetailsOpen = null;
+        detailsOpen = true;
+      }, wait);
+    } else {
+      detailsOpen = true;
+    }
   }
 
   function openSearch() {
