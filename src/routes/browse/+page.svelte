@@ -56,6 +56,9 @@
     catalog.hydrate(restored.catalog);
   } else if (data.prefill) {
     catalog.hydrate(data.prefill);
+    // Baked prefill may be stale (daily rebuild can silently stop);
+    // refresh page 1 in the background, keeping baked items on failure.
+    if (typeof window !== "undefined") void catalog.revalidate();
   }
 
   let sortBy = $state<SortOption>(restored?.sort ?? DEFAULT_SORT);

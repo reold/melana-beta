@@ -38,3 +38,20 @@ Check: `bun run check`.
 - Verified: `PUBLIC_TMDB_API_KEY=dummy bun run build` passes;
   svelte-check 0 errors/warnings. Not tested against a physical
   Chromecast from this VM.
+
+## 2026-12-23 — Stale daily catalog injector: root cause + fix
+- Symptom: baked browse prefill very old. Live GH Pages `Last-Modified:
+  Sat, 10 Oct 2026`; last repo push before 2026-12-23 was 2026-08-10.
+- Root cause: GitHub auto-disables scheduled workflows in public repos
+  after 60 days without repository activity. Daily cron rebuild ran
+  until ~2026-10-09/10, then silently stopped; baked prefill froze.
+  Client never refetched page 1: `hydrate(prefill)` makes the following
+  `setFilters` a no-op, so stale data was shown indefinitely.
+- Fix: `CatalogState.revalidate()` background-refreshes page 1 after
+  prefill hydration (keeps baked items on failure, skips after
+  pagination). Prefill build failure now logs a warning in Actions
+  instead of silent swallow.
+- Still needed from owner: re-enable the scheduled workflow in GitHub
+  Actions UI if it shows disabled (pushes today may have re-enabled
+  activity; schedule disablement is per-workflow). Even if cron dies
+  again, revalidate keeps catalog fresh at runtime.

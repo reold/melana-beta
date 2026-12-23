@@ -47,7 +47,9 @@ export const load: PageServerLoad = async (): Promise<{
         hasMore: result.hasMore,
       },
     };
-  } catch {
+  } catch (error) {
+    // Visible in GitHub Actions build log; silent swallow hid stale data.
+    console.warn("[prefill] catalog fetch failed, shipping without prefill:", error);
     return { prefill: null };
   }
 };

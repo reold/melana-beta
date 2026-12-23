@@ -180,6 +180,31 @@ export class CatalogState {
     this.loadMoreError = null;
   }
 
+  /**
+   * Background-refresh page 1 after hydrating build-time prefill.
+   * Baked data can be arbitrarily stale (GitHub disables scheduled
+   * workflows after 60 days without repo activity, so the daily rebuild
+   * silently stops), and hydrate() makes setFilters a no-op, so without
+   * this the stale list would be shown forever. Keeps old items on
+   * failure; skips once the user has paginated past page 1.
+   */
+  async revalidate() {
+    if (!this.#filters || this.#nextPage > 2 || this.loading) return;
+    const generation = this.#generation;
+    const filters = this.#filters;
+    try {
+      const result = await fetchCatalogPage({ ...filters, page: 1 });
+      if (generation !== this.#generation || this.#nextPage > 2) return;
+      if (result.items.length > 0) {
+        this.items = result.items;
+        this.hasMore = result.hasMore;
+        this.#nextPage = 2;
+      }
+    } catch {
+      // Stale baked data beats an error screen.
+    }
+  }
+
   destroy() {
     this.#cancelCurrentGeneration();
   }
