@@ -117,3 +117,15 @@ broken fixed MP4.
   advance to next untried server instead of dead-ending.
 - Other enc-dec providers (Vidcore/Vidup/Hexa/Videasy/Nexa) still
   unverified; not added. Retest from server side later.
+
+## Update 2026-12-23 (more sources)
+Priority by enc-dec req/min: Cinejoy >> Hexa > Abyss > Videasy.
+- Cinejoy SHIPPED + verified live (movie 550: Light/Nebula/Polaris HLS).
+  Needs title param; frontend passes it. Now first in /sources order.
+- Hexa SHIPPED + verified (550/27205/603/1399/1396 manifest 200 seg 206).
+- Vidcore/Vidup/Videasy: CF 403 on Render direct + proxy pool; enc-dec
+  dec offline vidcore/vidup/nexa/vidfast. Code in, drops silently,
+  `_provider_errors` diagnostics in response.
+- Dropdown bug: duplicate names (Hexa x3) broke keyed each; frontend
+  uniquifies names in client.ts.
+- Temporary /test/probe endpoint used for server-side iteration, removed.
